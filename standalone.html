@@ -1,0 +1,645 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Polyhedral Unfolding Explorer</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#172b3a;font:15px system-ui,sans-serif}header{padding:24px 32px;background:#142c40;color:white}header small{letter-spacing:2px;color:#a9d6d7}h1{margin:8px 0;font-size:28px}header p{margin:0;color:#c6d6e2}main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);gap:16px;padding:20px}aside,section{background:white;border:1px solid #d7e0e7;border-radius:12px;padding:16px;min-width:0}h2{font-size:17px;margin:0 0 16px}label{display:block;margin:12px 0;font-size:13px;font-weight:600}select,button{font:inherit;border:1px solid #b9c9d4;border-radius:6px;padding:8px;background:white;color:#172b3a}label select{display:block;width:100%;margin-top:5px}button{cursor:pointer}button:hover{background:#e2f1f1}canvas,svg{display:block;width:100%;height:420px;border-radius:8px;background:#f7fafc;touch-action:none}input[type=range]{width:100%;accent-color:#087f83}output{float:right}.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.controls label{margin:0}.controls select{display:inline;width:auto}.hint,footer{font-size:12px;color:#536b7c}#stats{line-height:1.8;font-size:13px;border-top:1px solid #ddd;padding-top:10px}footer{padding:0 20px 20px}@media(max-width:1050px){main{grid-template-columns:210px 1fr}main section:last-child{grid-column:2}}@media(max-width:650px){main{display:block}main>*{margin-bottom:12px}canvas,svg{height:340px}}
+[hidden]{display:none!important}#seed,#dir{width:100%;padding:7px;border:1px solid #b9c9d4;border-radius:6px;margin-top:5px}#metrics,#comparison{font-size:12px;line-height:1.6;margin:10px 0}#comparison p{margin:4px 0}
+.batch{margin:1rem;padding:1rem}.batch pre{white-space:pre-wrap}.batch button{margin:.25rem}.batch input{max-width:8rem}
+#comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}#comparison article{border:1px solid #d7e0e7;border-radius:8px;padding:12px}#comparison h3{margin:0 0 8px;font-size:14px}#comparison svg{height:180px}#comparison button{margin-top:8px}
+.statrow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(80px,1fr) minmax(180px,3fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #d5dce2}.statrow progress{width:100%;accent-color:#087f80}.statrow span{font-size:.85rem}@media(max-width:650px){.statrow{grid-template-columns:1fr}.statrow progress{max-width:100%}}
+</style><header><small>COMPUTATIONAL GEOMETRY LAB</small><h1>Polyhedral Unfolding Explorer</h1><p>Explore how spanning trees turn solid geometry into planar nets.</p></header><main><aside><h2>Configuration</h2><label>Polyhedron<select id="solid"></select></label><label>Graph<select id="mode"><option value="primal">Primal · cut-tree</option><option value="dual">Dual · keep-tree</option></select></label><label>Algorithm<select id="method"><option value="bfs">Breadth-first search</option><option value="dfs">Depth-first search</option><option value="steepest">Steepest-edge (primal)</option><option value="random">Randomized Kruskal</option><option value="wilson">Wilson (uniform spanning tree)</option></select></label><label id="seedlabel" hidden>Random seed<input id="seed" type="number" min="0" max="4294967295" value="1"></label><label id="dirlabel" hidden>Direction (x,y,z)<input id="dir" value="1,1.4142135623730951,1.7320508075688772"></label><label>Traversal root<select id="root"></select></label><label>Stationary face<select id="anchor"></select></label><label><input type="checkbox" id="edges" checked> Color cuts and hinges</label><label><input type="checkbox" id="labels" checked> Face labels in net</label><div id="stats"></div><div id="metrics"></div><button id="compare">Compare algorithms</button><p class="hint">Red: cut edges. Teal: retained hinges. Gold: stationary face.</p></aside><section><h2>3D unfolding</h2><canvas id="view" aria-label="Interactive three-dimensional polyhedron"></canvas><p class="hint">Drag to rotate · Shift-drag or right-drag to pan · Scroll to zoom</p><div class="controls"><button id="play">Play</button><button id="reverse">Reverse</button><button id="reset">Fold</button><button id="camera">Fit view</button><label>Animation <select id="animation"><option value="simultaneous">Simultaneous</option><option value="sequential">Sequential</option></select></label><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><label>Unfolding <output id="percent">0%</output><input id="progress" type="range" min="0" max="1" step="0.001" value="0"></label></section><section><h2>Planar net</h2><svg id="net" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fully unfolded planar net"></svg><p id="overlap" role="status"></p><div class="controls"><button id="svg">Export SVG</button><button id="png">Export PNG</button></div><p class="hint">The net always shows the fully unfolded state. Red shading marks overlapping faces.</p></section></main><section class="batch"><h2>Algorithm comparison</h2><p>Compare independently fitted net previews; red indicates overlap. Minimum box areas use the same geometry units.</p><div id="comparison" aria-live="polite"></div></section><section class="batch"><h2>Batch experiments</h2><p>Compare all nine algorithm/graph combinations using cycling roots, seeded random trees and sampled directions.</p><label>Trials per combination <input id="samples" type="number" min="1" max="500" value="20"></label><label>Experiment seed <input id="batchSeed" type="number" min="0" max="4294967295" value="42"></label><button id="batchRun">Run experiment</button> <button id="batchStop" disabled>Cancel</button> <button id="batchCsv" disabled>Export CSV</button> <button id="batchJson" disabled>Export JSON</button><div id="batchStatus" role="status"></div><pre id="batchSummary"></pre><div id="dashboard"></div><label>Best-net objective <select id="objective"><option value="oriented">Minimum oriented rectangle</option><option value="axis">Axis-aligned rectangle</option><option value="cut">Cut length</option></select></label><p id="bestStatus" role="status"></p><button id="loadBest" disabled>Load best discovered net</button></section><footer id="status" role="status"></footer><script>
+const modules={};
+modules['statistics.js']=(()=>{
+// Descriptive statistics only: repeated roots and shared seeds are not independent trials.
+function summarize(rows){
+ const groups=new Map();
+ for(const r of rows){const key=`${r.mode} ${r.method}`;if(!groups.has(key))groups.set(key,{key,valid:0,clear:0,errors:0,compactness:[],overlap:[]});const g=groups.get(key);if(r.error){g.errors++;continue;}g.valid++;if(r.pairs===0){g.clear++;if(Number.isFinite(r.orientedCompactness))g.compactness.push(r.orientedCompactness);}if(Number.isFinite(r.pairArea))g.overlap.push(r.pairArea);}
+ const median=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2;};
+ return [...groups.values()].map(g=>({...g,rate:g.valid?g.clear/g.valid:null,medianCompactness:median(g.compactness),medianOverlap:median(g.overlap)}));
+}
+
+return {summarize};
+})();
+modules['tree-features.js']=(()=>{
+// Unweighted tree distances, measured in edges. Root affects depth only.
+function treeFeatures(graph, ids, root=0){
+ const n=graph.count, selected=new Set(ids);
+ if(!Number.isInteger(root)||root<0||root>=n||selected.size!==n-1||ids.length!==n-1)throw Error('Invalid tree or root');
+ const adj=graph.adjacency.map(list=>list.filter(e=>selected.has(e.edge)).map(e=>e.to));
+ function distances(start){const d=Array(n).fill(-1),q=[start];d[start]=0;for(const v of q)for(const u of adj[v])if(d[u]<0){d[u]=d[v]+1;q.push(u);}if(q.length!==n)throw Error('Disconnected tree');return d;}
+ const depth=distances(root),far=depth.indexOf(Math.max(...depth)),diameter=Math.max(...distances(far));
+ let sum=0;for(let i=0;i<n;i++)for(const d of distances(i))sum+=d;
+ return {diameter,maxDepth:Math.max(...depth),meanDepth:depth.reduce((a,b)=>a+b,0)/n,leaves:adj.filter(a=>a.length===1).length,maxDegree:Math.max(...adj.map(a=>a.length)),meanPath:n>1?sum/(n*(n-1)):0};
+}
+
+return {treeFeatures};
+})();
+modules['bounds.js']=(()=>{
+// Monotone-chain convex hull, followed by an exhaustive scan of hull-edge axes.
+function convexHull2D(points){
+ const p=points.map(([x,y])=>[x,y]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).filter((v,i,a)=>!i||v[0]!==a[i-1][0]||v[1]!==a[i-1][1]);
+ if(p.length<2)return p;
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const chain=seq=>{const h=[];for(const v of seq){while(h.length>=2&&cross(h.at(-2),h.at(-1),v)<=0)h.pop();h.push(v);}return h;};
+ return [...chain(p).slice(0,-1),...chain([...p].reverse()).slice(0,-1)];
+}
+function minimumRectangle(points){
+ const hull=convexHull2D(points);if(hull.length<2)return {area:0,width:0,height:0,angle:0};
+ let best=null;
+ for(let i=0;i<hull.length;i++){
+ const a=hull[i],b=hull[(i+1)%hull.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),u=dx/l,v=dy/l;
+ let lo=Infinity,hi=-Infinity,bot=Infinity,top=-Infinity;
+ for(const p of hull){const x=(p[0]-a[0])*u+(p[1]-a[1])*v,y=-(p[0]-a[0])*v+(p[1]-a[1])*u;lo=Math.min(lo,x);hi=Math.max(hi,x);bot=Math.min(bot,y);top=Math.max(top,y);}
+ const width=hi-lo,height=top-bot,area=width*height;if(!best||area<best.area)best={area,width,height,angle:Math.atan2(v,u)};
+ }return best;
+}
+
+return {convexHull2D,minimumRectangle};
+})();
+modules['geometry.js']=(()=>{
+const add=(a,b)=>a.map((x,i)=>x+b[i]);
+const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+const scale=(a,s)=>a.map(x=>x*s);
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d];
+const norm=a=>Math.hypot(...a);
+const unit=a=>{const n=norm(a);if(!n)throw Error('Zero vector');return scale(a,1/n);};
+const centroid=ps=>scale(ps.reduce(add,[0,0,0]),1/ps.length);
+const distance=(a,b)=>norm(sub(a,b));
+function faceNormal(ps){const o=ps[0];return unit(ps.slice(1,-1).reduce((s,p,i)=>add(s,cross(sub(p,o),sub(ps[i+2],o))),[0,0,0]));}
+// Recover maximal supporting polygons from small, strictly convex vertex sets.
+function convexFaces(v){const center=centroid(v),eps=1e-9*Math.max(...v.map(p=>distance(p,center)));const found=new Map();
+for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++)for(let k=j+1;k<v.length;k++){
+let n=cross(sub(v[j],v[i]),sub(v[k],v[i]));if(norm(n)<=eps*eps)continue;n=unit(n);const offset=dot(n,v[i]);let positive=false,negative=false;const ds=[];
+for(const p of v){const d=dot(n,p)-offset;ds.push(d);if(d>eps)positive=true;if(d< -eps)negative=true;if(positive&&negative)break;}
+if(positive&&negative)continue;if(positive)n=scale(n,-1);
+const ids=ds.flatMap((d,l)=>Math.abs(d)<=eps?[l]:[]),key=ids.join(',');if(found.has(key))continue;
+const c=centroid(ids.map(l=>v[l])),u=unit(sub(v[ids[0]],c)),w=cross(n,u);ids.sort((a,b)=>Math.atan2(dot(sub(v[a],c),w),dot(sub(v[a],c),u))-Math.atan2(dot(sub(v[b],c),w),dot(sub(v[b],c),u)));found.set(key,ids);
+}return [...found.values()];}
+
+return {add,sub,scale,dot,cross,norm,unit,centroid,distance,faceNormal,convexFaces};
+})();
+modules['overlap.js']=(()=>{
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function signedArea(p){return p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0];},0)/2;}
+function intersect(a,b){let out=a.slice();const clip=signedArea(b)<0?b.slice().reverse():b;for(let i=0;i<clip.length;i++){const p=clip[i],q=clip[(i+1)%clip.length],input=out;out=[];for(let j=0;j<input.length;j++){const u=input[j],v=input[(j+1)%input.length],du=cross(p,q,u),dv=cross(p,q,v);if(du>=0)out.push(u);if((du>=0)!==(dv>=0)){const t=du/(du-dv);out.push(u.map((x,k)=>x+t*(v[k]-x)));}}}return out;}
+function overlaps(faces){const pairs=[],marked=new Set();const scale=Math.max(...faces.flatMap(f=>f.map((p,i)=>Math.hypot(p[0]-f[(i+1)%f.length][0],p[1]-f[(i+1)%f.length][1]))));for(let i=0;i<faces.length;i++)for(let j=i+1;j<faces.length;j++){const polygon=intersect(faces[i],faces[j]),area=Math.abs(signedArea(polygon));if(area>1e-9*scale*scale){pairs.push({i,j,polygon,area});marked.add(i);marked.add(j);}}return {pairs,marked};}
+
+return {signedArea,intersect,overlaps};
+})();
+modules['research.js']=(()=>{
+const {minimumRectangle}=modules['bounds.js'];
+const {dot,sub,unit,distance}=modules['geometry.js'];
+const {signedArea,overlaps}=modules['overlap.js'];
+function seededRandom(seed){if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error('Seed must be an unsigned 32-bit integer');let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=Math.imul(s^(s>>>15),s|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+// Randomized Kruskal, not uniform over spanning trees.
+function randomTree(graph,seed){const rng=seededRandom(seed),edges=[];graph.adjacency.forEach((list,a)=>list.forEach(({to,edge})=>{if(a<to)edges.push([a,to,edge]);}));for(let i=edges.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[edges[i],edges[j]]=[edges[j],edges[i]];}const p=Array.from({length:graph.count},(_,i)=>i),find=a=>p[a]===a?a:(p[a]=find(p[a]));const result=[];for(const [a,b,e] of edges){const x=find(a),y=find(b);if(x!==y){p[x]=y;result.push(e);}}return result;}
+function steepestTree(solid,graphs,direction=[1,Math.sqrt(2),Math.sqrt(3)]){if(direction.length!==3||direction.some(x=>!Number.isFinite(x))||Math.hypot(...direction)===0)throw Error('Invalid direction');const d=unit(direction),h=solid.vertices.map(v=>dot(v,d)),top=h.indexOf(Math.max(...h));if(h.some((v,i)=>i!==top&&Math.abs(v-h[top])<1e-12))throw Error('Direction has tied highest vertices; choose a generic direction');return solid.vertices.flatMap((v,i)=>{if(i===top)return [];const candidates=graphs.primal.adjacency[i].map(({to,edge})=>({edge,score:dot(unit(sub(solid.vertices[to],v)),d),rise:h[to]-h[i]})).filter(x=>x.rise>1e-12).sort((a,b)=>b.score-a.score||a.edge-b.edge);if(!candidates.length)throw Error('No strictly ascending edge; choose another direction');return [candidates[0].edge];});}
+function netMetrics(net,solid,graphs,trees,report=overlaps(net)){const points=net.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),boxArea=(Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys)),faceArea=net.reduce((s,p)=>s+Math.abs(signedArea(p)),0),pairArea=report.pairs.reduce((s,p)=>s+p.area,0);const orientedBoxArea=minimumRectangle(points).area;return {orientedBoxArea,orientedCompactness:report.pairs.length?null:faceArea/orientedBoxArea,pairs:report.pairs.length,affected:report.marked.size,faceArea,boxArea,pairArea,pairRatio:pairArea/faceArea,cutLength:trees.cut.reduce((s,id)=>{const [a,b]=graphs.edges[id].vertices;return s+distance(solid.vertices[a],solid.vertices[b]);},0),compactness:report.pairs.length?null:faceArea/boxArea};}
+
+// Wilson's loop-erased random walk on a connected undirected graph.
+function wilsonTree(graph,seed){
+ const rng=seededRandom(seed),n=graph.count;
+ if(!Number.isInteger(n)||n<1)throw Error('Empty graph');
+ const reachable=new Set([0]),queue=[0];
+ for(const v of queue)for(const {to} of graph.adjacency[v])if(!reachable.has(to)){reachable.add(to);queue.push(to);}
+ if(reachable.size!==n)throw Error('Disconnected graph');
+ const included=new Set([0]),result=[];
+ for(let start=1;start<n;start++){
+  if(included.has(start))continue;
+  const path=[start],edges=[],positions=new Map([[start,0]]);
+  while(!included.has(path.at(-1))){
+   const list=graph.adjacency[path.at(-1)],{to,edge}=list[Math.floor(rng()*list.length)];
+   if(positions.has(to)){
+    const k=positions.get(to);for(const v of path.slice(k+1))positions.delete(v);
+    path.length=k+1;edges.length=k;
+   }else{positions.set(to,path.length);path.push(to);edges.push(edge);}
+  }
+  for(const v of path)included.add(v);result.push(...edges);
+ }
+ return result;
+}
+
+return {seededRandom,randomTree,steepestTree,netMetrics,wilsonTree};
+})();
+modules['spanning-trees.js']=(()=>{
+const {randomTree,steepestTree,wilsonTree}=modules['research.js'];
+function spanningTree(graph,method='bfs',root=0){if(!Number.isInteger(root)||root<0||root>=graph.count)throw Error('Invalid root');if(!['bfs','dfs'].includes(method))throw Error('Unknown method');const seen=new Set([root]),edges=[];
+if(method==='bfs'){const q=[root];for(const a of q)for(const {to,edge} of graph.adjacency[a])if(!seen.has(to)){seen.add(to);edges.push(edge);q.push(to);}}
+else{function visit(a){for(const {to,edge} of graph.adjacency[a])if(!seen.has(to)){seen.add(to);edges.push(edge);visit(to);}}visit(root);}
+if(seen.size!==graph.count)throw Error('Disconnected graph');return edges;}
+function isTree(graph,ids){const selected=new Set(ids);if(selected.size!==ids.length||ids.length!==graph.count-1)return false;const seen=new Set([0]),q=[0],used=new Set();for(const a of q)for(const {to,edge} of graph.adjacency[a])if(selected.has(edge)){used.add(edge);if(!seen.has(to)){seen.add(to);q.push(to);}}return seen.size===graph.count&&used.size===selected.size;}
+function generateTrees(graphs,{mode='primal',method='bfs',root=0,seed=1,solid,direction}={}){if(!['primal','dual'].includes(mode))throw Error('Unknown graph mode');if(method==='steepest'&&mode!=='primal')throw Error('Steepest-edge requires primal mode');const chosen=method==='random'?randomTree(graphs[mode],seed):method==='wilson'?wilsonTree(graphs[mode],seed):method==='steepest'?steepestTree(solid,graphs,direction):spanningTree(graphs[mode],method,root),set=new Set(chosen),other=graphs.edges.map(e=>e.id).filter(id=>!set.has(id));const cut=mode==='primal'?chosen:other,keep=mode==='dual'?chosen:other;if(!isTree(graphs.primal,cut)||!isTree(graphs.dual,keep))throw Error('Invalid complementary trees');return {cut,keep};}
+
+return {spanningTree,isTree,generateTrees};
+})();
+modules['transforms.js']=(()=>{
+const {add,sub,scale,dot,cross}=modules['geometry.js'];
+function rotate(v,u,a){return add(add(scale(v,Math.cos(a)),scale(cross(u,v),Math.sin(a))),scale(u,dot(u,v)*(1-Math.cos(a))));}
+const identity=()=>p=>p.slice();
+function hingeTransform(parent,origin,axis,angle){return p=>parent(add(origin,rotate(sub(p,origin),axis,angle)));}
+
+return {rotate,identity,hingeTransform};
+})();
+modules['unfolding.js']=(()=>{
+const {sub,unit,dot,cross,faceNormal}=modules['geometry.js'];
+const {isTree}=modules['spanning-trees.js'];
+const {identity,hingeTransform}=modules['transforms.js'];
+function createUnfolding(solid,graphs,keep,root=0){
+ if(!Number.isInteger(root)||root<0||root>=solid.faces.length)throw Error('Invalid unfolding root');
+ if(!isTree(graphs.dual,keep))throw Error('Invalid keep-tree');
+ const normals=solid.faces.map(f=>faceNormal(f.map(i=>solid.vertices[i]))), selected=new Set(keep), order=[root], seen=new Set(order), hinges=[];
+ for(const parent of order)for(const {to:child,edge} of graphs.dual.adjacency[parent])if(selected.has(edge)&&!seen.has(child)){
+  seen.add(child);order.push(child);const [a,b]=graphs.edges[edge].vertices,origin=solid.vertices[a],axis=unit(sub(solid.vertices[b],origin));
+  const angle=Math.atan2(dot(axis,cross(normals[child],normals[parent])),dot(normals[child],normals[parent]));
+  hinges.push({parent,child,edge,origin,axis,angle});
+ }
+ function at(t,mode="simultaneous"){if(!["simultaneous","sequential"].includes(mode))throw Error("Invalid animation mode");if(!Number.isFinite(t)||t<0||t>1)throw Error('Invalid progress');const transforms=[];transforms[root]=identity();for(const [i,h] of hinges.entries()){const progress=mode==="sequential"?Math.max(0,Math.min(1,t*hinges.length-i)):t;transforms[h.child]=hingeTransform(transforms[h.parent],h.origin,h.axis,progress*h.angle);}return solid.faces.map((f,i)=>f.map(v=>transforms[i](solid.vertices[v])));}
+ return {root,hinges,at};
+}
+
+return {createUnfolding};
+})();
+modules['projection.js']=(()=>{
+const {sub,unit,cross,dot,faceNormal}=modules['geometry.js'];
+function projectNet(faces,root=0){const f=faces[root],origin=f[0],u=unit(sub(f[1],origin)),n=faceNormal(f),v=cross(n,u);return faces.map(face=>face.map(p=>{const d=sub(p,origin);return [dot(d,u),dot(d,v)];}));}
+
+return {projectNet};
+})();
+modules['batch.js']=(()=>{
+const {treeFeatures}=modules['tree-features.js'];
+const {generateTrees}=modules['spanning-trees.js'];
+const {createUnfolding}=modules['unfolding.js'];
+const {projectNet}=modules['projection.js'];
+const {netMetrics,seededRandom}=modules['research.js'];
+// Uniform directions on the unit sphere; Kruskal trees are not uniform.
+function* batchExperiment(solid,graphs,{samples=20,seed=1,anchor=0}={}){
+ if(!Number.isInteger(samples)||samples<1||samples>500)throw Error('Samples must be 1–500');
+ const rng=seededRandom(seed);
+ for(let i=0;i<samples;i++){
+ const z=2*rng()-1,a=2*Math.PI*rng(),r=Math.sqrt(1-z*z),direction=[r*Math.cos(a),r*Math.sin(a),z],trialSeed=Math.floor(rng()*4294967296);
+ for(const mode of ['primal','dual'])for(const method of ['bfs','dfs','random','wilson','steepest']){
+ if(mode==='dual'&&method==='steepest')continue;
+ const root=i%graphs[mode].count,options={mode,method,root,seed:trialSeed,direction,solid};
+ const row={solid:solid.name,trial:i,mode,method,root:method==='bfs'||method==='dfs'?root:null,anchor,seed:['random','wilson'].includes(method)?trialSeed:null,direction:method==='steepest'?direction.join(' '):null};
+ try{const trees=generateTrees(graphs,options),net=projectNet(createUnfolding(solid,graphs,trees.keep,anchor).at(1),anchor);const features={};for(const [prefix,g,ids,r] of [["cut",graphs.primal,trees.cut,mode==="primal"?root:0],["keep",graphs.dual,trees.keep,anchor]])for(const [k,v] of Object.entries(treeFeatures(g,ids,prefix==="cut"&&!["bfs","dfs"].includes(method)?0:r)))features[prefix+k[0].toUpperCase()+k.slice(1)]=v;yield {...row,...features,...netMetrics(net,solid,graphs,trees),error:''};}catch(e){yield {...row,error:e.message};}
+ }
+ }
+}
+function csvResults(rows){const keys=[...new Set(rows.flatMap(Object.keys))],quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';return [keys.map(quote).join(','),...rows.map(r=>keys.map(k=>quote(r[k])).join(','))].join('\r\n');}
+
+// Prefer overlap-free nets, then lower pairwise overlap area, then smaller box.
+// The first candidate wins exact ties; failed evaluations are excluded.
+function bestNet(rows,objective="axis"){
+ const metric={axis:"boxArea",oriented:"orientedBoxArea",cut:"cutLength"}[objective];if(!metric)throw Error("Unknown objective");
+ let best=null;
+ const score=r=>[r.pairs===0?0:1,r.pairArea,r[metric]];
+ for(const row of rows){
+  if(row.error||![row.pairs,row.pairArea,row[metric]].every(Number.isFinite))continue;
+  if(!best){best=row;continue;}
+  const a=score(row),b=score(best),i=a.findIndex((v,j)=>v!==b[j]);
+  if(i>=0&&a[i]<b[i])best=row;
+ }
+ return best;
+}
+
+return {batchExperiment,csvResults,bestNet};
+})();
+modules['snub-dodecahedron.js']=(()=>{
+// One chiral orbit of the proper icosahedral rotation group.
+// Numerically solved equal-nearest-edge constraints; unit circumradius.
+const snubDodecahedronVertices = [
+  [
+    0.6744591434042507,
+    -0.33784328324756674,
+    0.6564806012693053
+  ],
+  [
+    -0.6744591434042507,
+    0.33784328324756674,
+    0.6564806012693053
+  ],
+  [
+    -0.6744591434042507,
+    -0.33784328324756674,
+    -0.6564806012693053
+  ],
+  [
+    0.6744591434042507,
+    0.33784328324756674,
+    -0.6564806012693053
+  ],
+  [
+    0.6564806012693053,
+    -0.6744591434042507,
+    0.33784328324756674
+  ],
+  [
+    -0.33784328324756674,
+    0.6564806012693053,
+    0.6744591434042507
+  ],
+  [
+    0.33784328324756674,
+    0.6564806012693053,
+    -0.6744591434042507
+  ],
+  [
+    -0.6564806012693053,
+    0.6744591434042507,
+    0.33784328324756674
+  ],
+  [
+    -0.33784328324756674,
+    -0.6564806012693053,
+    -0.6744591434042507
+  ],
+  [
+    -0.6564806012693053,
+    -0.6744591434042507,
+    -0.33784328324756674
+  ],
+  [
+    0.6564806012693053,
+    0.6744591434042507,
+    -0.33784328324756674
+  ],
+  [
+    0.33784328324756674,
+    -0.6564806012693053,
+    0.6744591434042507
+  ],
+  [
+    -0.76393421864755,
+    -0.3931419208938799,
+    0.5117068883796929
+  ],
+  [
+    0.2982737071611534,
+    0.26333868037542535,
+    -0.9174342129190909
+  ],
+  [
+    -0.26333868037542535,
+    0.917434212919091,
+    0.2982737071611534
+  ],
+  [
+    0.39314192089387984,
+    0.511706888379693,
+    0.76393421864755
+  ],
+  [
+    -0.9727328505654042,
+    -0.153499994271541,
+    0.17386360513212623
+  ],
+  [
+    0.08947507524329923,
+    -0.8099805955408462,
+    -0.5795909296715243
+  ],
+  [
+    -0.15349999427154107,
+    -0.17386360513212623,
+    0.972732850565404
+  ],
+  [
+    -0.8099805955408463,
+    -0.5795909296715243,
+    0.08947507524329928
+  ],
+  [
+    0.1738636051321263,
+    0.9727328505654042,
+    0.15349999427154098
+  ],
+  [
+    0.5117068883796929,
+    -0.7639342186475498,
+    -0.39314192089387995
+  ],
+  [
+    0.9174342129190909,
+    0.2982737071611535,
+    -0.26333868037542535
+  ],
+  [
+    0.5795909296715243,
+    -0.08947507524329923,
+    -0.8099805955408463
+  ],
+  [
+    -0.08947507524329923,
+    0.8099805955408462,
+    -0.5795909296715243
+  ],
+  [
+    0.9727328505654042,
+    0.153499994271541,
+    0.17386360513212623
+  ],
+  [
+    -0.5795909296715243,
+    -0.08947507524329923,
+    0.8099805955408463
+  ],
+  [
+    -0.1738636051321263,
+    0.9727328505654042,
+    -0.15349999427154098
+  ],
+  [
+    0.76393421864755,
+    0.3931419208938799,
+    0.5117068883796929
+  ],
+  [
+    -0.2982737071611534,
+    -0.26333868037542535,
+    -0.9174342129190909
+  ],
+  [
+    -0.9174342129190909,
+    0.2982737071611535,
+    0.26333868037542535
+  ],
+  [
+    -0.5117068883796929,
+    -0.7639342186475498,
+    0.39314192089387995
+  ],
+  [
+    -0.8099805955408463,
+    0.5795909296715243,
+    -0.08947507524329928
+  ],
+  [
+    -0.26333868037542535,
+    -0.917434212919091,
+    -0.2982737071611534
+  ],
+  [
+    0.39314192089387984,
+    -0.511706888379693,
+    -0.76393421864755
+  ],
+  [
+    -0.15349999427154107,
+    0.17386360513212623,
+    -0.972732850565404
+  ],
+  [
+    0.15349999427154107,
+    0.17386360513212623,
+    0.972732850565404
+  ],
+  [
+    0.8099805955408463,
+    0.5795909296715243,
+    0.08947507524329928
+  ],
+  [
+    0.5117068883796929,
+    0.7639342186475498,
+    0.39314192089387995
+  ],
+  [
+    0.9174342129190909,
+    -0.2982737071611535,
+    0.26333868037542535
+  ],
+  [
+    -0.39314192089387984,
+    -0.511706888379693,
+    0.76393421864755
+  ],
+  [
+    0.26333868037542535,
+    -0.917434212919091,
+    0.2982737071611534
+  ],
+  [
+    0.5795909296715243,
+    0.08947507524329923,
+    0.8099805955408463
+  ],
+  [
+    0.1738636051321263,
+    -0.9727328505654042,
+    -0.15349999427154098
+  ],
+  [
+    -0.2982737071611534,
+    0.26333868037542535,
+    0.9174342129190909
+  ],
+  [
+    -0.08947507524329923,
+    -0.8099805955408462,
+    0.5795909296715243
+  ],
+  [
+    0.9727328505654042,
+    -0.153499994271541,
+    -0.17386360513212623
+  ],
+  [
+    0.76393421864755,
+    -0.3931419208938799,
+    -0.5117068883796929
+  ],
+  [
+    -0.9174342129190909,
+    -0.2982737071611535,
+    -0.26333868037542535
+  ],
+  [
+    -0.1738636051321263,
+    -0.9727328505654042,
+    0.15349999427154098
+  ],
+  [
+    -0.5795909296715243,
+    0.08947507524329923,
+    -0.8099805955408463
+  ],
+  [
+    -0.5117068883796929,
+    0.7639342186475498,
+    -0.39314192089387995
+  ],
+  [
+    -0.39314192089387984,
+    0.511706888379693,
+    -0.76393421864755
+  ],
+  [
+    0.8099805955408463,
+    -0.5795909296715243,
+    -0.08947507524329928
+  ],
+  [
+    0.15349999427154107,
+    -0.17386360513212623,
+    -0.972732850565404
+  ],
+  [
+    0.26333868037542535,
+    0.917434212919091,
+    -0.2982737071611534
+  ],
+  [
+    -0.9727328505654042,
+    0.153499994271541,
+    -0.17386360513212623
+  ],
+  [
+    0.2982737071611534,
+    -0.26333868037542535,
+    0.9174342129190909
+  ],
+  [
+    -0.76393421864755,
+    0.3931419208938799,
+    -0.5117068883796929
+  ],
+  [
+    0.08947507524329923,
+    0.8099805955408462,
+    0.5795909296715243
+  ]
+];
+
+return {snubDodecahedronVertices};
+})();
+modules['archimedean.js']=(()=>{
+const {add,scale,sub}=modules['geometry.js'];
+// Uniform truncation and rectification of regular solids.
+function edgeOperation(solid, fraction){const edges=new Map();for(const f of solid.faces)for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length];edges.set([Math.min(a,b),Math.max(a,b)].join(','),[a,b]);}return [...edges.values()].flatMap(([a,b])=>{const p=solid.vertices[a],q=solid.vertices[b];const x=add(p,scale(sub(q,p),fraction));return fraction===.5?[x]:[x,add(q,scale(sub(p,q),fraction))];});}
+
+return {edgeOperation};
+})();
+modules['polyhedra.js']=(()=>{
+const {snubDodecahedronVertices}=modules['snub-dodecahedron.js'];
+const {edgeOperation}=modules['archimedean.js'];
+const {convexFaces,norm,scale}=modules['geometry.js'];
+const phi=(1+Math.sqrt(5))/2;
+const signs=[-1,1];
+const cube=()=>signs.flatMap(x=>signs.flatMap(y=>signs.map(z=>[x,y,z])));
+const cyclic=(a,b,c)=>[[a,b,c],[b,c,a],[c,a,b]];
+const orbit=(a,b)=>signs.flatMap(s=>signs.flatMap(t=>cyclic(0,s*a,t*b)));
+const definitions={tetrahedron:()=>[[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]],cube,octahedron:()=>signs.flatMap(s=>[[s,0,0],[0,s,0],[0,0,s]]),dodecahedron:()=>[...cube(),...orbit(1/phi,phi)],icosahedron:()=>orbit(1,phi)};
+const signedPermutations=(a,b,c)=>{const ps=[...cyclic(a,b,c),...cyclic(b,a,c)];return [...new Map(ps.flatMap(p=>signs.flatMap(x=>signs.flatMap(y=>signs.map(z=>[x*p[0],y*p[1],z*p[2]])))).map(p=>[p.join(","),p])).values()];};
+// Even coordinate permutations with independent signs (deduplicate zeros).
+const evenSigned=(a,b,c)=>[...new Map(cyclic(a,b,c).flatMap(p=>signs.flatMap(x=>signs.flatMap(y=>signs.map(z=>[x*p[0],y*p[1],z*p[2]])))).map(p=>[p.join(','),p])).values()];
+// One handedness of the snub cube: even permutations with even sign parity,
+// odd permutations with odd sign parity.
+const snubCube=()=>{let t=1.84;for(let i=0;i<8;i++)t-=(t*t*t-t*t-t-1)/(3*t*t-2*t-1);return [cyclic(1,1/t,t),cyclic(1/t,1,t)].flatMap((ps,parity)=>ps.flatMap(p=>signs.flatMap(x=>signs.flatMap(y=>signs.filter(z=>x*y*z===(parity?-1:1)).map(z=>[x*p[0],y*p[1],z*p[2]])))));};
+Object.assign(definitions,{
+ "snub dodecahedron":()=>snubDodecahedronVertices,
+ "truncated icosidodecahedron":()=>[...evenSigned(1/phi,1/phi,3+phi),...evenSigned(2/phi,phi,1+2*phi),...evenSigned(1/phi,phi**2,3*phi-1),...evenSigned(2*phi-1,2,2+phi),...evenSigned(phi,3,2*phi)],
+ rhombicosidodecahedron:()=>[...evenSigned(1,1,phi**3),...evenSigned(phi**2,phi,2*phi),...evenSigned(2+phi,0,phi**2)],
+ 'snub cube':snubCube,
+ rhombicuboctahedron:()=>signedPermutations(1,1,1+Math.sqrt(2)),
+ "truncated cuboctahedron":()=>signedPermutations(1,1+Math.sqrt(2),1+2*Math.sqrt(2)),
+ 'truncated tetrahedron':()=>edgeOperation(createPolyhedron('tetrahedron'),1/3),
+ 'cuboctahedron':()=>edgeOperation(createPolyhedron('cube'),.5),
+ 'truncated cube':()=>edgeOperation(createPolyhedron('cube'),1/(2+Math.sqrt(2))),
+ 'truncated octahedron':()=>edgeOperation(createPolyhedron('octahedron'),1/3),
+ 'icosidodecahedron':()=>edgeOperation(createPolyhedron('icosahedron'),.5),
+ 'truncated icosahedron':()=>edgeOperation(createPolyhedron('icosahedron'),1/3),
+ 'truncated dodecahedron':()=>edgeOperation(createPolyhedron('dodecahedron'),1/(2+phi)),
+});
+const solidNames=Object.keys(definitions);
+function createPolyhedron(name){if(!Object.hasOwn(definitions,name))throw Error('Unknown solid: '+name);const vertices=definitions[name]().map(p=>scale(p,1/norm(p)));return {name,vertices,faces:convexFaces(vertices)};}
+
+return {solidNames,createPolyhedron};
+})();
+modules['graph.js']=(()=>{
+const {centroid,faceNormal,dot,sub,distance}=modules['geometry.js'];
+function buildGraphs({vertices,faces}){const map=new Map();const center=centroid(vertices);const eps=1e-9*Math.max(...vertices.map(p=>distance(p,center)));
+for(const [f,ids] of faces.entries()){
+if(ids.length<3||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!vertices[i]))throw Error('Invalid face');
+const ps=ids.map(i=>vertices[i]),n=faceNormal(ps);if(dot(n,sub(centroid(ps),center))<=eps||ps.some(p=>Math.abs(dot(n,sub(p,ps[0])))>eps)||vertices.some(p=>dot(n,sub(p,ps[0]))>eps))throw Error('Invalid supporting face');
+for(let i=0;i<ids.length;i++){const a=ids[i],b=ids[(i+1)%ids.length],key=[Math.min(a,b),Math.max(a,b)].join(',');if(!map.has(key))map.set(key,{vertices:[Math.min(a,b),Math.max(a,b)],faces:[],directions:[]});const e=map.get(key);e.faces.push(f);e.directions.push(a<b?1:-1);}}
+const edges=[...map.values()].sort((a,b)=>a.vertices[0]-b.vertices[0]||a.vertices[1]-b.vertices[1]).map((e,id)=>({...e,id}));
+if(edges.some(e=>e.faces.length!==2||e.directions[0]===e.directions[1]))throw Error('Nonmanifold or inconsistent winding');if(vertices.length-edges.length+faces.length!==2)throw Error('Euler characteristic not 2');
+function graph(count,field){const adjacency=Array.from({length:count},()=>[]);for(const e of edges){const [a,b]=e[field];adjacency[a].push({to:b,edge:e.id});adjacency[b].push({to:a,edge:e.id});}adjacency.forEach(a=>a.sort((x,y)=>x.to-y.to||x.edge-y.edge));const seen=new Set([0]),q=[0];for(const a of q)for(const {to} of adjacency[a])if(!seen.has(to)){seen.add(to);q.push(to);}if(seen.size!==count)throw Error('Disconnected graph');return {count,adjacency};}
+return {edges,primal:graph(vertices.length,'vertices'),dual:graph(faces.length,'faces')};}
+
+return {buildGraphs};
+})();
+modules['renderer3d.js']=(()=>{
+const {dot,cross,sub,unit,norm}=modules['geometry.js'];
+const faceColor=(i,root)=>i===root?[.94,.71,.28]:[.36+.18*Math.sin(i*2.4),.65+.12*Math.cos(i*2.4),.78];
+function trackball(x,y,w,h){const r=Math.min(w,h)/2,a=(x-w/2)/r,b=(h/2-y)/r,d=a*a+b*b;return d<=1?[a,b,Math.sqrt(1-d)]:unit([a,b,0]);}
+function multiply(a,b){const [x,y,z,w]=a,[X,Y,Z,W]=b;return [w*X+x*W+y*Z-z*Y,w*Y-x*Z+y*W+z*X,w*Z+x*Y-y*X+z*W,w*W-x*X-y*Y-z*Z];}
+function rotationBetween(a,b){const d=dot(a,b);if(d<-.999999){const axis=unit(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]));return [...axis,0];}return unit([...cross(a,b),1+d]);}
+function rotate(q,p){return multiply(multiply(q,[...p,0]),[-q[0],-q[1],-q[2],q[3]]).slice(0,3);}
+function createRenderer(canvas){const gl=canvas.getContext('webgl',{antialias:true});if(!gl)throw Error('WebGL unavailable');function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,'attribute vec3 p; attribute vec3 c; varying vec3 color; void main(){gl_Position=vec4(p,1.0);color=c;}'));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,'precision mediump float; varying vec3 color; void main(){gl_FragColor=vec4(color,1.0);}'));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [name,offset] of [['p',0],['c',12]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,offset);}let q=unit([.25,-.35,.1,.9]),zoom=1,pan=[0,0],center=[0,0,0],radius=1,scene=null,drag=null;
+function draw(){if(!scene)return;const {faces,solid,graphs,keep,root,showEdges}=scene;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.96,.98,.99,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);const scale=.85*zoom/radius,aspect=w/h;const project=p=>{const v=rotate(q,sub(p,center));return [v[0]*scale/Math.max(1,aspect)+pan[0],v[1]*scale*Math.min(1,aspect)+pan[1],-v[2]/(radius*20)];};const tris=[],lines=[];const push=(arr,p,c)=>arr.push(...project(p),...c);const ids=new Map(graphs.edges.map(e=>[e.vertices.join(','),e.id]));const kept=new Set(keep);faces.forEach((f,i)=>{const n=rotate(q,unit(cross(sub(f[1],f[0]),sub(f[2],f[0])))),light=.65+.35*Math.abs(dot(n,unit([.4,.6,1]))),c=faceColor(i,root).map(v=>v*light);for(let j=1;j<f.length-1;j++)for(const p of [f[0],f[j],f[j+1]])push(tris,p,c);for(let j=0;j<f.length;j++){const k=(j+1)%f.length,id=ids.get([solid.faces[i][j],solid.faces[i][k]].sort((a,b)=>a-b).join(','));const color=showEdges?(kept.has(id)?[0,.45,.45]:[.8,.17,.15]):[.2,.3,.36];push(lines,f[j],color);push(lines,f[k],color);}});function render(data,mode){gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,data.length/6);}gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);render(tris,gl.TRIANGLES);gl.disable(gl.POLYGON_OFFSET_FILL);render(lines,gl.LINES);}
+function fit(points){center=[0,1,2].map(i=>points.reduce((s,p)=>s+p[i],0)/points.length);radius=Math.max(.01,...points.map(p=>norm(sub(p,center))));zoom=1;pan=[0,0];draw();}canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,pan:e.shiftKey||e.button===2};});canvas.addEventListener('pointermove',e=>{if(!drag)return;const x=e.offsetX,y=e.offsetY;if(drag.pan){pan[0]+=2*(x-drag.x)/canvas.clientWidth;pan[1]-=2*(y-drag.y)/canvas.clientHeight;}else q=unit(multiply(rotationBetween(trackball(drag.x,drag.y,canvas.clientWidth,canvas.clientHeight),trackball(x,y,canvas.clientWidth,canvas.clientHeight)),q));drag={...drag,x,y};draw();});for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.1,Math.min(15,zoom*Math.exp(-e.deltaY*.001)));draw();},{passive:false});new ResizeObserver(draw).observe(canvas);return {setScene(s){scene=s;draw();},fit};}
+
+return {faceColor,trackball,multiply,rotationBetween,rotate,createRenderer};
+})();
+modules['app.js']=(()=>{
+const {summarize}=modules['statistics.js'];
+const {batchExperiment,csvResults,bestNet}=modules['batch.js'];
+const {netMetrics}=modules['research.js'];
+const {solidNames,createPolyhedron}=modules['polyhedra.js'];const {buildGraphs}=modules['graph.js'];const {generateTrees}=modules['spanning-trees.js'];const {createUnfolding}=modules['unfolding.js'];const {projectNet}=modules['projection.js'];const {createRenderer,faceColor}=modules['renderer3d.js'];const {overlaps}=modules['overlap.js'];
+const $=id=>document.getElementById(id);let renderer;try{renderer=createRenderer($('view'));}catch(e){$('status').textContent=e.message+' — planar view remains available.';}let solid,graphs,trees,model,net,report,t=0,direction=0,last=0;const options=(el,n,label)=>{el.replaceChildren(...Array.from({length:n},(_,i)=>new Option(label+' '+i,i)));};$('solid').replaceChildren(...solidNames.map(n=>new Option(n[0].toUpperCase()+n.slice(1),n)));$('solid').value='cube';
+function configure(newSolid=false,newMode=false){const previous={solid,graphs,trees,model,net,report};try{if(newSolid){solid=createPolyhedron($('solid').value);graphs=buildGraphs(solid);options($('anchor'),solid.faces.length,'Face');}if(newSolid||newMode)options($('root'),graphs[$('mode').value].count,$('mode').value==='primal'?'Vertex':'Face');if($('method').value==='steepest'&&$('mode').value!=='primal'){$('mode').value='primal';options($('root'),graphs.primal.count,'Vertex');}const method=$('method').value;$('seedlabel').hidden=!['random','wilson'].includes(method);$('dirlabel').hidden=method!=='steepest';$('root').disabled=['random','wilson','steepest'].includes(method);trees=generateTrees(graphs,{mode:$('mode').value,method,root:+$('root').value,seed:+$('seed').value,solid,direction:$('dir').value.split(',').map(Number)});model=createUnfolding(solid,graphs,trees.keep,+$('anchor').value);net=projectNet(model.at(1),model.root);report=overlaps(net);direction=0;t=0;update();renderer?.fit([...model.at(0).flat(),...model.at(1).flat()]);drawNet();$('stats').textContent=`${solid.vertices.length} vertices · ${graphs.edges.length} edges · ${solid.faces.length} faces | ${trees.cut.length} cuts · ${trees.keep.length} hinges`;const m=netMetrics(net,solid,graphs,trees,report);$('metrics').textContent=`Pairwise overlap area: ${m.pairArea.toFixed(4)} · Box area: ${m.boxArea.toFixed(4)} · Minimum box: ${m.orientedBoxArea.toFixed(4)} · Oriented compactness: ${m.orientedCompactness===null?"N/A":m.orientedCompactness.toFixed(3)} · Cut length: ${m.cutLength.toFixed(4)} · Compactness: ${m.compactness===null?"N/A (overlap)":m.compactness.toFixed(3)}`;$('comparison').replaceChildren();$('status').textContent=renderer?"":"WebGL unavailable; planar view remains available.";}catch(e){({solid,graphs,trees,model,net,report}=previous);direction=0;$('status').textContent=e.message+' — previous valid net retained.';}}
+function update(){ $('progress').value=t;$('percent').value=Math.round(t*100)+'%';$('play').textContent=direction===1?'Pause':'Play';$('reverse').textContent=direction===-1?'Pause':'Reverse';renderer?.setScene({faces:model.at(t,$('animation').value),solid,graphs,keep:trees.keep,root:model.root,showEdges:$('edges').checked});}
+const ns='http://www.w3.org/2000/svg';function element(tag,attrs){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
+function drawNet(){const svg=$('net'),points=net.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>-p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y,pad=.08*Math.max(w,h);svg.setAttribute('viewBox',[x-pad,y-pad,w+2*pad,h+2*pad].join(' '));svg.replaceChildren();const coords=f=>f.map(p=>`${p[0]},${-p[1]}`).join(' ');const lineWidth=Math.max(w,h)*.004;net.forEach((f,i)=>{const color=faceColor(i,model.root).map(v=>Math.round(v*255));svg.append(element('polygon',{points:coords(f),fill:report.marked.has(i)?'#f5aaaa':`rgb(${color.join(',')})`,stroke:'#526575','stroke-width':lineWidth}));});for(const pair of report.pairs)svg.append(element('polygon',{points:coords(pair.polygon),fill:'#e34a42','fill-opacity':.6}));if($('edges').checked){const kept=new Set(trees.keep);for(const e of graphs.edges)for(const i of (kept.has(e.id)?e.faces.slice(0,1):e.faces)){const [a,b]=e.vertices.map(v=>net[i][solid.faces[i].indexOf(v)]);svg.append(element('line',{x1:a[0],y1:-a[1],x2:b[0],y2:-b[1],stroke:kept.has(e.id)?'#087f83':'#b52b29','stroke-width':lineWidth}));}}if($('labels').checked)net.forEach((f,i)=>{const e=element('text',{x:f.reduce((s,p)=>s+p[0],0)/f.length,y:-f.reduce((s,p)=>s+p[1],0)/f.length,'font-size':Math.max(w,h)*.027,'text-anchor':'middle','dominant-baseline':'middle',fill:'#172b3a'});e.textContent=i;svg.append(e);});$('overlap').textContent=report.pairs.length?`${report.pairs.length} overlapping face pairs · ${report.marked.size} affected faces`:'No positive-area overlaps detected';}
+$('solid').onchange=()=>configure(true);$('mode').onchange=()=>configure(false,true);for(const id of ['method','root','anchor','seed','dir'])$(id).onchange=()=>configure();$('edges').onchange=()=>{update();drawNet();};$('labels').onchange=drawNet;$('animation').onchange=()=>{direction=0;update();};$('progress').oninput=()=>{direction=0;t=+$('progress').value;update();};$('play').onclick=()=>{if(direction===1)direction=0;else{if(t===1)t=0;direction=1;}update();};$('reverse').onclick=()=>{if(direction===-1)direction=0;else{if(t===0)t=1;direction=-1;}update();};$('reset').onclick=()=>{direction=0;t=0;update();};$('camera').onclick=()=>renderer?.fit(model.at(t,$('animation').value).flat());function tick(now){if(direction&&last){t=Math.max(0,Math.min(1,t+direction*Math.min(now-last,100)/4000*+$('speed').value));if(t===0||t===1)direction=0;update();}last=now;requestAnimationFrame(tick);}function svgBlob(){const copy=$('net').cloneNode(true),[, ,w,h]=copy.getAttribute('viewBox').split(' ').map(Number);copy.setAttribute('width',Math.round(1600*w/Math.max(w,h)));copy.setAttribute('height',Math.round(1600*h/Math.max(w,h)));return new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'});}function download(blob,ext){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${solid.name}-${$('mode').value}-${$('method').value}.${ext}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}$('svg').onclick=()=>download(svgBlob(),'svg');$('png').onclick=()=>{const url=URL.createObjectURL(svgBlob()),img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0);c.toBlob(b=>{if(b)download(b,'png');},'image/png');URL.revokeObjectURL(url);};img.onerror=()=>{URL.revokeObjectURL(url);$('status').textContent='PNG failed';};img.src=url;};configure(true);requestAnimationFrame(tick);
+
+$('compare').onclick=()=>{
+ const out=$('comparison');out.replaceChildren();
+ for(const mode of ['primal','dual'])for(const method of ['bfs','dfs','random','wilson','steepest']){
+  if(mode==='dual'&&method==='steepest')continue;
+  const card=document.createElement('article'),heading=document.createElement('h3');heading.textContent=`${mode} · ${method}`;card.append(heading);out.append(card);
+  try{
+   const root=Math.min(+$('root').value,graphs[mode].count-1),anchor=model.root,seed=+$('seed').value,dir=$('dir').value;
+   const tr=generateTrees(graphs,{mode,method,root,seed,solid,direction:dir.split(',').map(Number)}),n=projectNet(createUnfolding(solid,graphs,tr.keep,anchor).at(1),anchor),r=overlaps(n),m=netMetrics(n,solid,graphs,tr,r);
+   const points=n.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>-p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y,pad=.06*Math.max(w,h);
+   const svg=element('svg',{viewBox:[x-pad,y-pad,w+2*pad,h+2*pad].join(' '),role:'img','aria-label':`${mode} ${method} net`});
+   const coords=f=>f.map(p=>`${p[0]},${-p[1]}`).join(' ');
+   n.forEach((f,i)=>svg.append(element('polygon',{points:coords(f),fill:r.marked.has(i)?'#f5aaaa':`rgb(${faceColor(i,anchor).map(v=>Math.round(v*255)).join(',')})`,stroke:'#526575','stroke-width':Math.max(w,h)*.003})));
+   for(const pair of r.pairs)svg.append(element('polygon',{points:coords(pair.polygon),fill:'#e34a42','fill-opacity':.6}));
+   const line=document.createElement('p');line.textContent=`${m.pairs} overlap pairs · Minimum box ${m.orientedBoxArea.toFixed(3)} · Compactness ${m.orientedCompactness===null?'N/A':(100*m.orientedCompactness).toFixed(1)+'%'}`;
+   const load=document.createElement('button');load.textContent='Load net';load.onclick=()=>{$('mode').value=mode;$('method').value=method;$('seed').value=seed;$('dir').value=dir;options($('root'),graphs[mode].count,mode==='primal'?'Vertex':'Face');$('root').value=root;$('anchor').value=anchor;configure();};card.append(svg,line,load);
+  }catch(e){const line=document.createElement('p');line.textContent=e.message;card.append(line);}
+ }
+};
+
+let batchRows=[],batchActive=false,batchCancel=false;
+$('batchStop').onclick=()=>{batchCancel=true;};
+$('batchRun').onclick=async()=>{if(batchActive)return;batchActive=true;batchCancel=false;batchRows=[];$('dashboard').replaceChildren();$('loadBest').disabled=true;$('bestStatus').textContent='';$('batchRun').disabled=true;$('batchStop').disabled=false;$('batchCsv').disabled=$('batchJson').disabled=true;const selected=solid,graph=graphs,samples=+$('samples').value;try{for(const row of batchExperiment(selected,graph,{samples,seed:+$('batchSeed').value,anchor:model.root})){if(batchCancel)break;batchRows.push(row);if(batchRows.length%9===0){$('batchStatus').textContent=`${selected.name}: ${batchRows.length}/${samples*9} evaluations`;await new Promise(resolve=>setTimeout(resolve,0));}}$('batchStatus').textContent=`${batchCancel?'Cancelled':'Completed'}: ${batchRows.length} evaluations of ${selected.name}`;const groups=new Map();for(const row of batchRows){const key=row.mode+' '+row.method,g=groups.get(key)||{valid:0,clear:0,errors:0};if(row.error)g.errors++;else{g.valid++;if(row.pairs===0)g.clear++;}groups.set(key,g);}$('batchSummary').textContent=[...groups].map(([key,g])=>`${key}: ${g.clear}/${g.valid} overlap-free; ${g.errors} errors`).join('\n');}catch(e){$('batchStatus').textContent=e.message;}finally{drawDashboard(batchRows);batchActive=false;$('batchRun').disabled=false;$('batchStop').disabled=true;$('batchCsv').disabled=$('batchJson').disabled=!batchRows.length;refreshBest();}};
+function saveBatch(text,type,ext){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=`${batchRows[0].solid}-experiment.${ext}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('batchCsv').onclick=()=>saveBatch(csvResults(batchRows),'text/csv','csv');$('batchJson').onclick=()=>saveBatch(JSON.stringify(batchRows,null,2),'application/json','json');
+
+$('loadBest').onclick=()=>{const b=bestNet(batchRows,$('objective').value);if(!b)return;$('solid').value=b.solid;$('mode').value=b.mode;$('method').value=b.method;if(b.seed!==null)$('seed').value=b.seed;if(b.direction)$('dir').value=b.direction.split(' ').join(',');configure(true);$('anchor').value=b.anchor;if(b.root!==null)$('root').value=b.root;configure();};
+
+function drawDashboard(rows){
+ const out=$('dashboard');out.replaceChildren();
+ const title=document.createElement('h3');title.textContent='Descriptive experiment statistics';out.append(title);
+ const note=document.createElement('p');note.textContent='Rates exclude errors; compactness includes overlap-free nets only. Repeated roots and shared seeds are not independent observations.';out.append(note);
+ for(const g of summarize(rows)){
+  const line=document.createElement('div');line.className='statrow';
+  const label=document.createElement('strong');label.textContent=g.key;
+  const bar=document.createElement('progress');bar.max=1;bar.value=g.rate??0;bar.setAttribute('aria-label',g.key+' overlap-free fraction');
+  const detail=document.createElement('span');detail.textContent=`${g.clear}/${g.valid} clear (${g.rate===null?'N/A':(100*g.rate).toFixed(1)+'%'}) · ${g.errors} errors · median compactness ${g.medianCompactness===null?'N/A':(100*g.medianCompactness).toFixed(1)+'%'} · median pair area ${g.medianOverlap===null?'N/A':g.medianOverlap.toFixed(4)}`;
+  line.append(label,bar,detail);out.append(line);
+  for(const [name,values,max] of [['Compactness',g.compactness,1],['Pair overlap area',g.overlap,Math.max(1e-12,...rows.filter(r=>!r.error).map(r=>r.pairArea))]]){
+   const chart=element('svg',{viewBox:'0 0 300 75',role:'img','aria-label':`${g.key} ${name} histogram`});
+   const bins=Array(10).fill(0);for(const v of values)bins[Math.max(0,Math.min(9,Math.floor(v/max*10)))]++;
+   const peak=Math.max(1,...bins);bins.forEach((v,i)=>chart.append(element('rect',{x:10+i*28,y:55-45*v/peak,width:25,height:45*v/peak,fill:'#5088c5'})));
+   const caption=element('text',{x:10,y:70,'font-size':10,fill:'currentColor'});caption.textContent=`${name}: 0 to ${max.toPrecision(3)} (n=${values.length})`;chart.append(caption);out.append(chart);
+  }
+ }
+}
+
+function refreshBest(){const b=bestNet(batchRows,$('objective').value);$('loadBest').disabled=batchActive||!b;$('bestStatus').textContent=b?`Best: ${b.solid}, ${b.mode} ${b.method}; ${b.pairs} overlap pairs; oriented area ${b.orientedBoxArea.toFixed(4)}; cut length ${b.cutLength.toFixed(4)}`:'No valid candidate';}
+$('objective').onchange=refreshBest;
+
+return {};
+})();
+</script></html>

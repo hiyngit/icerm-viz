@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {bestNet,batchExperiment} from '../js/batch.js';import {createPolyhedron} from '../js/polyhedra.js';import {buildGraphs} from '../js/graph.js';
+test('best candidate prioritizes overlap-free then area, ignores failures',()=>{const a={pairs:1,pairArea:.1,boxArea:1},b={pairs:0,pairArea:0,boxArea:3},c={pairs:0,pairArea:0,boxArea:2};assert.equal(bestNet([a,b,c,{error:'bad'}]),c);assert.equal(bestNet([a,{pairs:2,pairArea:.05,boxArea:5}]).pairArea,.05);assert.equal(bestNet([]),null);assert.equal(bestNet([c,{...c}]),c);});
+test('batch search yields reproducible overlap-free cube candidate',()=>{const s=createPolyhedron('cube'),g=buildGraphs(s),run=()=>bestNet([...batchExperiment(s,g,{samples:5,seed:42})]);assert.deepEqual(run(),run());assert.equal(run().pairs,0);});
